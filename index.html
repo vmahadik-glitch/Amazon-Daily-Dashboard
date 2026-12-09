@@ -407,7 +407,7 @@ h3.clickable:hover,.row.clickable:hover{opacity:.85}
       <div class="ctl" style="min-width:0"><label>&nbsp;</label><button class="btnx" onclick="advExport()">⬇ Excel</button></div>
     </div>
     <div id="adv_scroll" style="overflow:auto;max-height:78vh"><div id="adv_body"></div></div>
-    <div class="dealnote" style="margin-top:12px">Click a row for the daily chart, provider mix, segments and flags. Day by day shows every advertiser as a row with one column per day, shading scaled to each advertiser's own best day. Trend compares the latest 7 days with the 7 before (reaching into last month when the month is young). Stopped = active on 2+ of the previous 3 days, then zero on the latest day. New = not seen last month. Partner only = buys partner data in an EU market but no Zeotap segment, a cross-sell lead.</div>
+    <div class="dealnote" style="margin-top:12px">Click a row for the daily chart, provider mix, segments and flags. Day by day shows every advertiser as a row with one column per day, shading scaled to each advertiser's own best day. Trend compares the latest 7 days with the 7 before (reaching into last month when the month is young). Stopped = active on 2+ of the previous 3 days, then zero on the latest day. New = not seen last month. Partner only = buys partner data in an EU market but no Zeotap segment, a cross-sell lead. Amazon CFID (the advertiser entity ID) shows in the detail panel for days ingested from 9 Dec 2026 onwards; earlier days are back-filled by the nightly run.</div>
   </div>
 </div>
 
@@ -568,7 +568,7 @@ function basisMult(r){ // multiplier on gross, derived from partner terms (no di
 }
 function basisLabel(){ return basis==='gross'?'Gross':(basis==='net'?'Net (after 15% platform fee)':'Zeotap revenue'); }
 // Rows expose .fee as a getter so every existing aggregation re-bases automatically when `basis` changes.
-function mkRow(c,d,adv,seg,g,imp,t){ const r={c,d,adv,seg,g,imp:imp||0,t:t||0}; Object.defineProperty(r,'fee',{get(){ return this.g*basisMult(this); },enumerable:true}); return r; }
+function mkRow(c,d,adv,seg,g,imp,t,cf){ const r={c,d,adv,seg,g,imp:imp||0,t:t||0,cf:cf||''}; Object.defineProperty(r,'fee',{get(){ return this.g*basisMult(this); },enumerable:true}); return r; }
 const flags={DE:'\uD83C\uDDE9\uD83C\uDDEA',ES:'\uD83C\uDDEA\uD83C\uDDF8',FR:'\uD83C\uDDEB\uD83C\uDDF7',IT:'\uD83C\uDDEE\uD83C\uDDF9',UK:'\uD83C\uDDEC\uD83C\uDDE7',US:'\uD83C\uDDFA\uD83C\uDDF8',IN:'\uD83C\uDDEE\uD83C\uDDF3'};
 const cname={DE:'Germany',ES:'Spain',FR:'France',IT:'Italy',UK:'UK',NL:'Netherlands',US:'US',IN:'India'};
 const EU5=['DE','ES','FR','IT','UK'];
@@ -617,7 +617,7 @@ function dealCard(rows){
   html+=`<div class="dealnote">${TYPE_NOTE} This month: ${dl.length} classified day${dl.length>1?'s':''} (${dl[0].slice(5)} → ${dl[dl.length-1].slice(5)}). Programmatic + PG Deal rows carry both; their fee is not split.</div></div>`;
   return html;
 }
-function populateByDate(){ byDate={}; BASE.forEach(r=>{const [c,d,adv,seg,fee,imp,t]=r;(byDate[d]=byDate[d]||[]).push(mkRow(c,d,adv,seg,fee,imp,t));}); }
+function populateByDate(){ byDate={}; BASE.forEach(r=>{const [c,d,adv,seg,fee,imp,t,cf]=r;(byDate[d]=byDate[d]||[]).push(mkRow(c,d,adv,seg,fee,imp,t,cf));}); }
 
 const $=id=>document.getElementById(id);
 const fmt=n=>'$'+Math.round(n).toLocaleString('en-US');
@@ -1232,8 +1232,8 @@ function advBuild(){
   const curW=allDs.slice(Math.max(0,li-6),li+1), fi=allDs.indexOf(curW[0]), priW=allDs.slice(Math.max(0,fi-curW.length),fi);
   const pm=prevMonthKey(monthSel), pmDs=allDs.filter(d=>d.startsWith(pm)), haveLM=pmDs.length>0;
   const inScope=r=>(advF.mkt==='all'||r.c===advF.mkt)&&(advF.prov==='all'||advStream(r)===advF.prov);
-  const A={}; const get=a=>A[a]||(A[a]={name:a,tot:0,imp:0,daily:{},mk:{},prov:{},segs:{},zsegs:{},psegs:{},bits:0,first:null,last:null,eu:false});
-  allRows().forEach(r=>{ if(!inScope(r)) return; const o=get(r.adv); o.tot+=r.fee; o.imp+=r.imp; o.daily[r.d]=(o.daily[r.d]||0)+r.fee; o.mk[r.c]=(o.mk[r.c]||0)+r.fee; if(EU5.includes(r.c)) o.eu=true;
+  const A={}; const get=a=>A[a]||(A[a]={name:a,tot:0,imp:0,daily:{},mk:{},prov:{},segs:{},zsegs:{},psegs:{},bits:0,first:null,last:null,eu:false,cf:{}});
+  allRows().forEach(r=>{ if(!inScope(r)) return; const o=get(r.adv); o.tot+=r.fee; o.imp+=r.imp; if(r.cf){ const cfk=r.cf+'|'+r.c; if(!o.cf[cfk]) o.cf[cfk]={id:r.cf,c:r.c,fee:0}; o.cf[cfk].fee+=r.fee; } o.daily[r.d]=(o.daily[r.d]||0)+r.fee; o.mk[r.c]=(o.mk[r.c]||0)+r.fee; if(EU5.includes(r.c)) o.eu=true;
     const p=advProv(r); o.prov[p]=(o.prov[p]||0)+r.fee; const k=r.c+'|'+r.seg;
     if(!o.segs[k]) o.segs[k]={seg:r.seg,c:r.c,p,fee:0,imp:0,daily:{},dailyImp:{}}; const sg=o.segs[k]; sg.fee+=r.fee; sg.imp+=r.imp; sg.daily[r.d]=(sg.daily[r.d]||0)+r.fee; sg.dailyImp[r.d]=(sg.dailyImp[r.d]||0)+r.imp;
     if(p==='Zeotap') o.zsegs[r.seg]=1; else o.psegs[r.seg]=1; o.bits|=(1<<(r.t||0));
@@ -1314,6 +1314,7 @@ function advDetail(o,ctx){
       <div class="row sm"><span class="n">Impressions</span><span class="amt">${o.imp.toLocaleString('en-US')}</span></div>
       <div class="row sm"><span class="n">Effective CPM</span><span class="amt">${o.imp?'$'+(o.tot/o.imp*1000).toFixed(2):'–'}</span></div>
       <div class="row sm"><span class="n">Latest 7 days vs prior 7</span><span class="amt">${fmt(o.wB)} → ${fmt(o.wA)}</span></div>
+      ${Object.keys(o.cf).length?`<div class="row sm" style="align-items:flex-start"><span class="n">Amazon CFID${Object.keys(o.cf).length>1?'s':''}</span><span class="amt" style="text-align:right;white-space:normal">${Object.values(o.cf).sort((a,b)=>b.fee-a.fee).map(x=>`<span class="chip" style="font-family:monospace;font-size:11px" title="${cname[x.c]||x.c} · ${fmt(x.fee)}">${flags[x.c]||''} ${escFull(x.id)}</span>`).join(' ')}</span></div>`:''}
       <div class="row sm"><span class="n">Deal type</span><span class="amt">${o.bits&12?((o.bits&4)&&!(o.bits&10)?'PG deal':'Programmatic + PG'):'Programmatic'}</span></div>
       ${ctx.haveLM?`<div class="row sm"><span class="n">${MONTHNAMES[ctx.pm.split('-')[1]]} total</span><span class="amt">${o.pmv>0?fmt(o.pmv):'not active'}</span></div>`:''}
     </div>
@@ -1369,14 +1370,14 @@ function renderAdvertisers(){
   const body_rows=rows.map(o=>{ const id=ADV_CTX.idOf(o.name); const open=advF.open===o.name;
     const provs=Object.entries(o.prov).sort((a,b)=>b[1]-a[1]).map(([p])=>p); const pv=provs.slice(0,2).map(escFull).join(', ')+(provs.length>2?' +'+(provs.length-2):'');
     const mk=Object.keys(o.mk).sort((a,b)=>o.mk[b]-o.mk[a]).map(c=>flags[c]||c).join(' ');
-    return `<tr class="r ${open?'open':''}" id="advrow_${id}" onclick="advOpen(${JSON.stringify(o.name).replace(/"/g,'&quot;')})"><td class="nm">${escFull(o.name)}<span class="mk">${mk}</span></td><td><b>${fmt(o.tot)}</b></td><td>${fmt(o.proj)}</td><td>${trCell(o)}</td><td>${stTxt[o.status]||''}</td><td class="lo">${o.daysLive}/${n}</td><td class="lo">${o.last?fmtDay(o.last).slice(4):'–'}</td><td>${segCell(o)}</td><td class="pv" title="${escFull(provs.join(', '))}">${pv}</td><td>${o.bits&12?dealBadgeBits(o.bits).replace('margin-left:6px',''):'<span class="sec">Prog</span>'}</td>${haveLM?`<td class="lo">${o.pmv?fmt(o.pmv):'–'}</td><td>${momCell(o)}</td>`:''}</tr>`+(open?`<tr class="det"><td colspan="${haveLM?12:10}">${advDetail(o,ctx)}</td></tr>`:'');
+    return `<tr class="r ${open?'open':''}" id="advrow_${id}" onclick="advOpen(${JSON.stringify(o.name).replace(/"/g,'&quot;')})"><td class="nm">${escFull(o.name)}<span class="mk">${mk}${Object.keys(o.cf).length>1?` · <span title="${Object.keys(o.cf).length} Amazon entities (CFIDs) share this name">${Object.keys(o.cf).length} CFIDs</span>`:''}</span></td><td><b>${fmt(o.tot)}</b></td><td>${fmt(o.proj)}</td><td>${trCell(o)}</td><td>${stTxt[o.status]||''}</td><td class="lo">${o.daysLive}/${n}</td><td class="lo">${o.last?fmtDay(o.last).slice(4):'–'}</td><td>${segCell(o)}</td><td class="pv" title="${escFull(provs.join(', '))}">${pv}</td><td>${o.bits&12?dealBadgeBits(o.bits).replace('margin-left:6px',''):'<span class="sec">Prog</span>'}</td>${haveLM?`<td class="lo">${o.pmv?fmt(o.pmv):'–'}</td><td>${momCell(o)}</td>`:''}</tr>`+(open?`<tr class="det"><td colspan="${haveLM?12:10}">${advDetail(o,ctx)}</td></tr>`:'');
   }).join('');
   body.innerHTML=rows.length?`<table class="advtable"><thead>${head}</thead><tbody>${body_rows}</tbody></table>`:'<div class="sub" style="padding:20px 0">No advertisers match these filters.</div>';
   document.querySelectorAll('.advtable tr.det .advdet').forEach(el=>{ el.style.width=sc.clientWidth+'px'; });
 }
 window.advExport=function(){
   if(typeof XLSX==='undefined'||!ADV_LIST.length) return;
-  const n=ADV_CTX.n; const data=ADV_LIST.map(o=>{ const row={Advertiser:o.name,Markets:Object.keys(o.mk).join(', '),[isAct()?'To date (USD)':'Actual to date (USD)']:Math.round(o.tot),'Projected month end (USD)':Math.round(o.proj),'Per day (USD)':Math.round(o.avg),'Trend 7d vs prior 7d':o.tr==null?'':Math.round(o.tr*100)+'%',Status:o.status,'Days live':o.daysLive+'/'+n,'First seen':o.first||'','Last active':o.last||'','Zeotap segments':o.nZ,'Partner segments':o.nP,Providers:Object.keys(o.prov).join(', '),'Deal type':o.bits&12?((o.bits&4)&&!(o.bits&10)?'PG':'Prog + PG'):'Programmatic','Prev month (USD)':Math.round(o.pmv),'MoM':o.mom==null?'':Math.round(o.mom*100)+'%',Impressions:o.imp,Flags:o.flags.map(f=>f[1]).join(' | ')}; ADV_CTX.ds.forEach(d=>{ row[d.slice(5)]=Math.round(o.daily[d]||0); }); return row; });
+  const n=ADV_CTX.n; const data=ADV_LIST.map(o=>{ const row={Advertiser:o.name,Markets:Object.keys(o.mk).join(', '),'Amazon CFID':Object.values(o.cf).map(x=>x.id).filter((v,i,a)=>a.indexOf(v)===i).join(', '),[isAct()?'To date (USD)':'Actual to date (USD)']:Math.round(o.tot),'Projected month end (USD)':Math.round(o.proj),'Per day (USD)':Math.round(o.avg),'Trend 7d vs prior 7d':o.tr==null?'':Math.round(o.tr*100)+'%',Status:o.status,'Days live':o.daysLive+'/'+n,'First seen':o.first||'','Last active':o.last||'','Zeotap segments':o.nZ,'Partner segments':o.nP,Providers:Object.keys(o.prov).join(', '),'Deal type':o.bits&12?((o.bits&4)&&!(o.bits&10)?'PG':'Prog + PG'):'Programmatic','Prev month (USD)':Math.round(o.pmv),'MoM':o.mom==null?'':Math.round(o.mom*100)+'%',Impressions:o.imp,Flags:o.flags.map(f=>f[1]).join(' | ')}; ADV_CTX.ds.forEach(d=>{ row[d.slice(5)]=Math.round(o.daily[d]||0); }); return row; });
   const impRows=ADV_LIST.map(o=>{ const row={Advertiser:o.name}; ADV_CTX.ds.forEach(d=>{ let v=0; Object.values(o.segs).forEach(sg=>{ v+=(sg.dailyImp[d]||0); }); row[d.slice(5)]=v; }); row.Total=o.imp; return row; });
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(data),'Advertisers');
   const daily=[]; ADV_LIST.forEach(o=>ADV_CTX.ds.forEach(d=>{ if((o.daily[d]||0)>0) daily.push({Advertiser:o.name,Date:d,'Revenue (USD)':Math.round((o.daily[d]||0)*100)/100}); }));
@@ -1765,7 +1766,8 @@ function handleFiles(files){
         if(d instanceof Date) d=d.toISOString().slice(0,10); else d=String(d).slice(0,10);
         const imp=parseInt(row.segment_impression)||0;
         const t=typeKeyOf(row.segment_type||row['Segment Type']||'');
-        if(c&&d) parsed.push(mkRow(c,d,adv,seg,fee,imp,t));
+        const cf=String(row.amazon_cfid||row['Amazon CFID']||'').trim();
+        if(c&&d) parsed.push(mkRow(c,d,adv,seg,fee,imp,t,cf));
       });
       const grp={}; parsed.forEach(r=>{(grp[r.d]=grp[r.d]||[]).push(r);});
       Object.keys(grp).forEach(d=>{byDate[d]=grp[d];});
@@ -1823,9 +1825,9 @@ async function inflateBase(){
     const stream=new Blob([bin]).stream().pipeThrough(ds);
     const text=await new Response(stream).text();
     const obj=JSON.parse(text);
-    // Interned dictionary format {D:dates,A:advertisers,S:segments,R:rows[c,di,ai,si,fee,imp]} → flat rows.
+    // Interned dictionary format {D:dates,A:advertisers,S:segments,C:cfids,R:rows[c,di,ai,si,fee,imp,type,ci]} → flat rows. ci (Amazon CFID) is optional.
     if(obj && obj.R && obj.A && obj.S && obj.D){
-      BASE=obj.R.map(function(x){return [x[0],obj.D[x[1]],obj.A[x[2]],obj.S[x[3]],x[4],x[5],x[6]||0];});
+      const C=obj.C||[]; BASE=obj.R.map(function(x){return [x[0],obj.D[x[1]],obj.A[x[2]],obj.S[x[3]],x[4],x[5],x[6]||0,(x.length>7&&x[7]!=null)?String(C[x[7]]!=null?C[x[7]]:x[7]):''];});
       FXMAP=obj.FX||{};
     } else {
       BASE=obj; // backward-compat: already a flat array
