@@ -550,7 +550,7 @@ function FXLABELfn(){
 // ----- Partner economics (ADSP Partner Revenue Calculation Guide) -----
 // Gross → Platform fee 15% → Net → Partner share → Zeotap revenue. Zeotap branded: all gross to Zeotap.
 const PLATFORM_FEE=0.15;
-const SHARE={ 'Mastercard':0.70,'Nielsen':0.78,'Captify':0.75,'AlikeAudience':0.70,'Datonics':0.75,'Eyeota':0.55,'TNC':0.50,'Adsquare':0.85,'VentiveIQ':0.55,'Start.io':0.50,'Schober':0.50,'Lotame':0.50,'OSDS':0.50 };
+const SHARE={ 'Mastercard':0.70,'Nielsen':0.78,'Captify':0.75,'AlikeAudience':0.70,'Datonics':0.75,'Eyeota':0.55,'TNC':0.50,'Adsquare':0.85,'VentiveIQ':0.55,'Start.io':0.50,'Schober':0.50,'Lotame':0.60,'OSDS':0.50 };
 // Share changes by date: partner → [[from date, new partner share], …]. Adsquare: Zeotap's take moved from 15% to 25% for October 2026 onwards.
 const SHARE_CHANGES={ 'Adsquare':[['2026-10-01',0.75]] };
 function shareOf(p,d){ let s=SHARE[p]; const ch=SHARE_CHANGES[p]; if(ch && d){ ch.forEach(([from,v])=>{ if(d>=from) s=v; }); } return s; }
